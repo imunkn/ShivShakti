@@ -78,10 +78,11 @@ app.use('/api', async (req, res, next) => {
     await connectDB();
     next();
   } catch (err) {
+    const safeErr = String(err?.message || 'Connection failed').replace(/mongodb(\+srv)?:\/\/[^@]+@/gi, 'mongodb$1://***@');
     res.status(503).json({
       success: false,
       message: 'Database connection unavailable. Please verify MONGODB_URI configuration.',
-      error: env.isProd ? undefined : err.message,
+      reason: !env.MONGODB_URI ? 'MONGODB_URI_MISSING' : safeErr,
     });
   }
 });

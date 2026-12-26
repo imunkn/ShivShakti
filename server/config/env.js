@@ -8,7 +8,7 @@ export const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',
   isProd,
   PORT: Number(process.env.PORT) || 5000,
-  MONGODB_URI: process.env.MONGODB_URI || '',
+  MONGODB_URI: (process.env.MONGODB_URI || '').trim().replace(/^["']|["']$/g, ''),
   JWT_SECRET: process.env.JWT_SECRET || (isProd ? '' : 'dev-only-shivshakti-secret-change-in-production'),
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '1d',
   JWT_REMEMBER_EXPIRES_IN: process.env.JWT_REMEMBER_EXPIRES_IN || '7d',

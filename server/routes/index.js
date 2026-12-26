@@ -2,7 +2,7 @@ import express from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { authLimiter } from '../middleware/rateLimiter.js';
-import { getDBStatus } from '../config/db.js';
+import { getDBStatus, connectDB } from '../config/db.js';
 import { validateEnv } from '../config/env.js';
 import * as authCtrl from '../controllers/authController.js';
 import * as masterCtrl from '../controllers/masterController.js';
@@ -19,13 +19,27 @@ import * as expenseCtrl from '../controllers/expenseController.js';
 const router = express.Router();
 
 // ==================== HEALTH CHECK ====================
-router.get('/health', (_req, res) => {
+router.get('/health', async (_req, res) => {
+  let dbError = null;
+  if (process.env.MONGODB_URI) {
+    try {
+      await connectDB();
+    } catch (err) {
+      dbError = String(err?.message || 'Connection failed').replace(/mongodb(\+srv)?:\/\/[^@]+@/gi, 'mongodb$1://***@');
+    }
+  } else {
+    dbError = 'MONGODB_URI environment variable is not set.';
+  }
+
   res.json({
     success: true,
     service: 'SHIVSHAKTI ENTERPRISE API',
     status: 'ok',
     timestamp: new Date().toISOString(),
-    db: getDBStatus(),
+    db: {
+      ...getDBStatus(),
+      ...(dbError ? { error: dbError } : {}),
+    },
     envWarnings: validateEnv(),
   });
 });
