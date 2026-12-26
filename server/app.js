@@ -21,7 +21,7 @@ app.use(
   })
 );
 
-// CORS configuration (supports same-origin Vercel deployment and explicit CLIENT_URL)
+// CORS configuration (automatically allows same-origin Vercel production/preview hosts + explicit CLIENT_URL)
 const allowedOrigins = (env.CLIENT_URL || '')
   .split(',')
   .map((o) => o.trim().replace(/\/$/, ''))
@@ -31,26 +31,34 @@ if (!env.isProd) {
   allowedOrigins.push('http://localhost:5173', 'http://localhost:3000', 'http://127.0.0.1:5173');
 }
 
-app.use(
+app.use((req, res, next) => {
+  const host = (req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  const proto = (req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
+  const sameOriginHttps = host ? `https://${host}` : '';
+  const sameOriginHttp = host ? `http://${host}` : '';
+
   cors({
     origin(origin, callback) {
-      // Allow same-origin / server-to-server / curl requests without Origin header
       if (!origin) return callback(null, true);
       const normalized = origin.replace(/\/$/, '');
-      if (allowedOrigins.includes(normalized)) {
+      if (
+        normalized === sameOriginHttps ||
+        normalized === sameOriginHttp ||
+        allowedOrigins.includes(normalized) ||
+        !env.isProd
+      ) {
         return callback(null, true);
       }
-      // In Vercel preview/same-host deployments, allow matching vercel.app only if CLIENT_URL is not restricted
-      if (!env.isProd) {
-        return callback(null, true);
-      }
-      return callback(new Error(`Origin ${origin} not allowed by CORS policy.`));
+      const err = new Error(`Origin ${origin} not allowed by CORS policy.`);
+      err.statusCode = 403;
+      err.isOperational = true;
+      return callback(err);
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
-  })
-);
+  })(req, res, next);
+});
 
 // Body & cookie parsers
 app.use(express.json({ limit: '5mb' }));
