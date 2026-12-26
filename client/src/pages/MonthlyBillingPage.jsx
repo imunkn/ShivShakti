@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { FilePlus2, FileText, FileSpreadsheet, Ban, Eye, Printer, Loader2, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { api, getApiError, downloadFileFromApi } from '../services/api';
+import { api, cachedGet, getApiError, downloadFileFromApi } from '../services/api';
 import { formatINR, formatDate, firstDayOfMonthISO, todayISO, toQueryString } from '../utils/format';
 import { PageHeader, StatusBadge, LoadingState, EmptyState, Modal, ConfirmDialog } from '../components/UI';
 import { SearchableSelect } from '../components/SearchableSelect';
+import { BrandLogo } from '../components/BrandLogo';
 
 export default function MonthlyBillingPage() {
   const [tab, setTab] = useState('generate'); // 'generate' | 'history'
@@ -33,8 +34,8 @@ export default function MonthlyBillingPage() {
 
   useEffect(() => {
     Promise.all([
-      api.get('/companies?all=true'),
-      api.get('/projects?all=true'),
+      cachedGet('/companies?all=true'),
+      cachedGet('/projects?all=true'),
     ]).then(([c, p]) => {
       setCompanies(c.data.data || []);
       setProjects(p.data.data || []);
@@ -392,6 +393,13 @@ export default function MonthlyBillingPage() {
       >
         {viewInv && (
           <div className="space-y-4 text-xs print-full">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <BrandLogo light={false} size="lg" />
+              <div className="text-right">
+                <div className="text-sm font-bold text-[#0F2C59]">TAX INVOICE</div>
+                <div className="text-[11px] text-slate-500">{viewInv.invoiceNumber}</div>
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-lg border border-slate-200">
               <div>
                 <div className="text-[10px] font-bold uppercase text-slate-500 mb-1">Bill To</div>

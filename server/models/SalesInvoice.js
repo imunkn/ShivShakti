@@ -90,6 +90,7 @@ const salesInvoiceSchema = new mongoose.Schema(
 
 salesInvoiceSchema.index({ company: 1, invoiceDate: -1 });
 salesInvoiceSchema.index({ status: 1, paymentStatus: 1 });
+salesInvoiceSchema.index({ company: 1, status: 1, paymentStatus: 1 });
 
 export const SalesInvoice =
   mongoose.models.SalesInvoice || mongoose.model('SalesInvoice', salesInvoiceSchema);

@@ -16,6 +16,8 @@ export const env = {
   COOKIE_DOMAIN: process.env.COOKIE_DOMAIN || '',
   COOKIE_SAMESITE: process.env.COOKIE_SAMESITE || (isProd ? 'lax' : 'lax'),
   COOKIE_NAME: 'sse_token',
+  CSRF_COOKIE_NAME: 'sse_csrf',
+  SETUP_SECRET: (process.env.SETUP_SECRET || '').trim(),
 };
 
 export function validateEnv() {

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { FileSpreadsheet, FileText, Printer } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { api, getApiError, downloadFileFromApi } from '../services/api';
+import { api, cachedGet, getApiError, downloadFileFromApi } from '../services/api';
 import { formatINR, formatDate, toQueryString } from '../utils/format';
 import { PageHeader, StatCard, LoadingState, EmptyState, StatusBadge } from '../components/UI';
 import { SearchableSelect } from '../components/SearchableSelect';
@@ -18,8 +18,7 @@ export default function LedgerPage({ partyType = 'company' }) {
   useEffect(() => {
     setPartyId('');
     setLedger(null);
-    api
-      .get(isCompany ? '/companies?all=true' : '/suppliers?all=true')
+    cachedGet(isCompany ? '/companies?all=true' : '/suppliers?all=true')
       .then((r) => setParties(r.data.data || []))
       .catch(() => {});
   }, [isCompany]);

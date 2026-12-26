@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FileSpreadsheet, FileText, Printer, Play, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { api, getApiError, downloadFileFromApi } from '../services/api';
+import { api, cachedGet, getApiError, downloadFileFromApi } from '../services/api';
 import { toQueryString } from '../utils/format';
 import { PageHeader, LoadingState, EmptyState } from '../components/UI';
 
@@ -45,7 +45,7 @@ export default function ReportsPage() {
   }, [params]);
 
   useEffect(() => {
-    Promise.all([api.get('/companies?all=true'), api.get('/suppliers?all=true')])
+    Promise.all([cachedGet('/companies?all=true'), cachedGet('/suppliers?all=true')])
       .then(([c, s]) => {
         setCompanies(c.data.data || []);
         setSuppliers(s.data.data || []);

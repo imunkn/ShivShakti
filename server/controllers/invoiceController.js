@@ -362,14 +362,14 @@ export const getInvoice = asyncHandler(async (req, res) => {
     .populate('project', 'projectName location')
     .lean();
   if (!invoice) throw new ApiError(404, 'Invoice not found.');
-  const companyProfile = await GstConfiguration.findOne({ singletonKey: 'default' }).lean();
+  const companyProfile = await GstConfiguration.findOne({ singletonKey: 'default' }).select('+logoBinary').lean();
   res.json({ success: true, data: { ...invoice, companyProfile } });
 });
 
 export const downloadInvoicePdf = asyncHandler(async (req, res) => {
   const invoice = await SalesInvoice.findById(req.params.id).populate('company').lean();
   if (!invoice) throw new ApiError(404, 'Invoice not found.');
-  const companyProfile = await GstConfiguration.findOne({ singletonKey: 'default' }).lean();
+  const companyProfile = await GstConfiguration.findOne({ singletonKey: 'default' }).select('+logoBinary').lean();
   await logAudit({ req, action: 'export', entityType: 'SalesInvoice', entityId: invoice._id, entityRef: invoice.invoiceNumber, summary: `Exported Invoice PDF ${invoice.invoiceNumber}` });
   sendInvoicePdf(res, { invoice, companyProfile });
 });

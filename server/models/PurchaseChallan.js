@@ -58,6 +58,7 @@ const purchaseChallanSchema = new mongoose.Schema(
 
 purchaseChallanSchema.index({ supplier: 1, date: -1 });
 purchaseChallanSchema.index({ status: 1, date: -1 });
+purchaseChallanSchema.index({ supplier: 1, status: 1, paymentStatus: 1 });
 
 export const PurchaseChallan =
   mongoose.models.PurchaseChallan || mongoose.model('PurchaseChallan', purchaseChallanSchema);

@@ -651,7 +651,7 @@ export const exportReport = asyncHandler(async (req, res) => {
   await logAudit({ req, action: 'export', entityType: 'Report', entityRef: type, summary: `Exported report ${type} as ${format.toUpperCase()}` });
 
   if (format === 'pdf') {
-    const config = await GstConfiguration.findOne({ singletonKey: 'default' }).lean();
+    const config = await GstConfiguration.findOne({ singletonKey: 'default' }).select('+logoBinary').lean();
     return sendTablePdf(res, {
       filename: `${type}_${new Date().toISOString().slice(0, 10)}.pdf`,
       title: report.title,

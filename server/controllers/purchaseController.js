@@ -46,6 +46,14 @@ export const createPurchaseChallanSchema = z.object({
   items: z.array(purchaseItemSchema).min(1, 'At least one material item is required.'),
 });
 
+export const updatePurchaseMetaSchema = z.object({
+  date: z.string().min(1).optional(),
+  vehicleNumber: z.string().max(40).trim().optional(),
+  supplierChallanRef: z.string().max(80).optional(),
+  projectNameManual: z.string().max(160).optional(),
+  remarks: z.string().max(1000).optional(),
+});
+
 export const createPurchaseChallan = asyncHandler(async (req, res) => {
   const payload = req.body;
 
@@ -375,11 +383,13 @@ export const exportPurchaseRegister = asyncHandler(async (req, res) => {
   const format = req.query.format === 'pdf' ? 'pdf' : 'csv';
   const filter = buildPurchaseFilter(req.query);
   const challans = await PurchaseChallan.find(filter)
+    .select('date challanNumber supplier linkedCompanies project projectNameManual materials vehicleNumber totalQuantity finalAmount gstAmount outstandingAmount sourceType paymentStatus')
     .populate('supplier', 'supplierName')
     .populate('project', 'projectName')
     .populate('materials', 'materialName')
     .populate('linkedCompanies', 'companyName')
     .sort({ date: -1 })
+    .limit(10000)
     .lean();
 
   const columns = [
@@ -399,7 +409,7 @@ export const exportPurchaseRegister = asyncHandler(async (req, res) => {
   await logAudit({ req, action: 'export', entityType: 'PurchaseChallan', summary: `Exported Purchase Register (${format.toUpperCase()})` });
 
   if (format === 'pdf') {
-    const config = await GstConfiguration.findOne({ singletonKey: 'default' }).lean();
+    const config = await GstConfiguration.findOne({ singletonKey: 'default' }).select('+logoBinary').lean();
     const total = challans.reduce((s, c) => s + (c.finalAmount || 0), 0);
     return sendTablePdf(res, {
       filename: `purchase_register_${new Date().toISOString().slice(0, 10)}.pdf`,

@@ -62,5 +62,6 @@ const salesChallanSchema = new mongoose.Schema(
 salesChallanSchema.index({ company: 1, date: -1 });
 salesChallanSchema.index({ billingStatus: 1, company: 1, date: 1 });
 salesChallanSchema.index({ status: 1, date: -1 });
+salesChallanSchema.index({ status: 1, paymentStatus: 1, company: 1 });
 
 export const SalesChallan = mongoose.models.SalesChallan || mongoose.model('SalesChallan', salesChallanSchema);

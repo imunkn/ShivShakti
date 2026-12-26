@@ -13,6 +13,15 @@ const gstConfigurationSchema = new mongoose.Schema(
     email: { type: String, default: '', trim: true },
     gstin: { type: String, default: '', uppercase: true, trim: true },
     pan: { type: String, default: '', uppercase: true, trim: true },
+    logo: {
+      url: { type: String, default: '' },
+      storageType: { type: String, enum: ['none', 'database', 'vercel_blob'], default: 'none' },
+      fileName: { type: String, default: '' },
+      mimeType: { type: String, default: '' },
+      size: { type: Number, default: 0 },
+      updatedAt: { type: Date, default: null },
+    },
+    logoBinary: { type: Buffer, select: false, default: null },
     bankDetails: {
       bankName: { type: String, default: '' },
       accountName: { type: String, default: 'SHIVSHAKTI ENTERPRISE' },

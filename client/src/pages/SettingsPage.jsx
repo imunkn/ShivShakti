@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Save, Download, Upload, Shield, Loader2 } from 'lucide-react';
+import { Save, Download, Upload, Shield, Loader2, Image as ImageIcon, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api, getApiError, downloadFileFromApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { INDIAN_STATES, GST_RATES, formatDate } from '../utils/format';
 import { PageHeader, LoadingState } from '../components/UI';
+import { BrandLogo } from '../components/BrandLogo';
 
 const TABS = [
   { key: 'profile', label: 'Company Profile' },
@@ -21,11 +22,15 @@ const TABS = [
 export default function SettingsPage() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') || 'profile';
-  const { refreshSettings } = useAuth();
+  const { refreshSettings, updateLogoState } = useAuth();
 
   const [config, setConfig] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [logoProgress, setLogoProgress] = useState(0);
+  const [logoRemoving, setLogoRemoving] = useState(false);
 
   const [auditLogs, setAuditLogs] = useState([]);
   const [auditLoading, setAuditLoading] = useState(false);
@@ -73,6 +78,60 @@ export default function SettingsPage() {
       toast.error(getApiError(err));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/svg+xml'];
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    const allowedExts = ['png', 'jpg', 'jpeg', 'webp', 'svg'];
+    if (!allowedTypes.includes(file.type) && !allowedExts.includes(ext)) {
+      return toast.error('Unsupported format. Please choose PNG, JPG, JPEG, WEBP, or SVG.');
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      return toast.error('Logo file exceeds the 2 MB maximum size limit.');
+    }
+
+    const formData = new FormData();
+    formData.append('logo', file);
+
+    setLogoUploading(true);
+    setLogoProgress(0);
+    try {
+      const res = await api.post('/settings/logo', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (evt) => {
+          if (evt.total) setLogoProgress(Math.round((evt.loaded / evt.total) * 100));
+        },
+      });
+      const updatedLogo = res.data?.data?.logo;
+      setConfig((prev) => ({ ...prev, logo: updatedLogo }));
+      updateLogoState(updatedLogo);
+      toast.success('Company logo updated across the application.');
+    } catch (err) {
+      toast.error(getApiError(err, 'Failed to upload company logo.'));
+    } finally {
+      setLogoUploading(false);
+      setLogoProgress(0);
+    }
+  };
+
+  const handleLogoRemove = async () => {
+    setLogoRemoving(true);
+    try {
+      const res = await api.delete('/settings/logo');
+      const clearedLogo = res.data?.data?.logo || { url: '', storageType: 'none' };
+      setConfig((prev) => ({ ...prev, logo: clearedLogo }));
+      updateLogoState(clearedLogo);
+      toast.success('Custom company logo removed.');
+    } catch (err) {
+      toast.error(getApiError(err, 'Failed to remove company logo.'));
+    } finally {
+      setLogoRemoving(false);
     }
   };
 
@@ -139,7 +198,75 @@ export default function SettingsPage() {
       {['profile', 'gst', 'numbering', 'invoice', 'fy'].includes(tab) && (
         <form onSubmit={handleSave} className="card p-5 space-y-4">
           {tab === 'profile' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <>
+              {/* Company Branding / Company Logo */}
+              <div className="p-4 rounded-lg border border-slate-200 bg-slate-50/70 mb-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <div className="w-20 h-20 rounded-lg bg-white border border-slate-200 flex items-center justify-center p-2 shrink-0 overflow-hidden">
+                      {config.logo?.url ? (
+                        <img
+                          src={config.logo.url}
+                          alt="Active Company Logo"
+                          className="max-h-full max-w-full w-auto h-auto object-contain"
+                        />
+                      ) : (
+                        <BrandLogo compact light={false} showText={false} />
+                      )}
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-[#0F2C59]">Company Branding / Company Logo</h3>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        {config.logo?.url
+                          ? `Active logo (${config.logo.mimeType || 'image'} • ${((config.logo.size || 0) / 1024).toFixed(1)} KB)`
+                          : 'Using default SHIVSHAKTI ENTERPRISE emblem'}
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Supported formats: PNG (transparent supported), JPG, JPEG, WEBP, SVG • Max size: 2 MB
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <label className="btn-navy text-xs cursor-pointer">
+                      {logoUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
+                      {config.logo?.url ? 'Change Logo' : 'Upload Logo'}
+                      <input
+                        type="file"
+                        accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml"
+                        className="hidden"
+                        disabled={logoUploading || logoRemoving}
+                        onChange={handleLogoUpload}
+                      />
+                    </label>
+                    {config.logo?.url && (
+                      <button
+                        type="button"
+                        onClick={handleLogoRemove}
+                        disabled={logoUploading || logoRemoving}
+                        className="btn-secondary text-xs text-red-600 hover:bg-red-50 border-red-200"
+                      >
+                        {logoRemoving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                        Remove Logo
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {logoUploading && (
+                  <div className="mt-3">
+                    <div className="flex justify-between text-[11px] text-slate-600 mb-1">
+                      <span>Uploading logo...</span>
+                      <span>{logoProgress}%</span>
+                    </div>
+                    <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                      <div className="h-full bg-[#F26419] transition-all" style={{ width: `${logoProgress}%` }} />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div><label className="label-text">Business Name</label><input className="input-field" value={config.businessName || ''} onChange={(e) => setField('businessName', e.target.value)} /></div>
               <div><label className="label-text">Tagline</label><input className="input-field" value={config.tagline || ''} onChange={(e) => setField('tagline', e.target.value)} /></div>
               <div><label className="label-text">Phone</label><input className="input-field" value={config.phone || ''} onChange={(e) => setField('phone', e.target.value)} /></div>
@@ -159,6 +286,7 @@ export default function SettingsPage() {
               <div><label className="label-text">IFSC Code</label><input className="input-field font-mono uppercase" value={config.bankDetails?.ifscCode || ''} onChange={(e) => setNested('bankDetails', 'ifscCode', e.target.value.toUpperCase())} /></div>
               <div><label className="label-text">Branch</label><input className="input-field" value={config.bankDetails?.branch || ''} onChange={(e) => setNested('bankDetails', 'branch', e.target.value)} /></div>
             </div>
+            </>
           )}
 
           {tab === 'gst' && (

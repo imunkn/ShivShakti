@@ -30,5 +30,7 @@ const paymentSchema = new mongoose.Schema(
 paymentSchema.index({ direction: 1, date: -1 });
 paymentSchema.index({ company: 1, referenceNumber: 1 });
 paymentSchema.index({ supplier: 1, referenceNumber: 1 });
+paymentSchema.index({ company: 1, direction: 1, status: 1, date: -1 });
+paymentSchema.index({ supplier: 1, direction: 1, status: 1, date: -1 });
 
 export const Payment = mongoose.models.Payment || mongoose.model('Payment', paymentSchema);

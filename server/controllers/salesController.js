@@ -61,6 +61,17 @@ export const createSalesChallanSchema = z.object({
   items: z.array(salesItemSchema).min(1, 'At least one material item is required.'),
 });
 
+export const updateSalesMetaSchema = z.object({
+  date: z.string().min(1).optional(),
+  vehicleNumber: z.string().min(2).max(40).trim().optional(),
+  projectNameManual: z.string().max(160).optional(),
+  remarks: z.string().max(1000).optional(),
+});
+
+export const cancelReasonSchema = z.object({
+  reason: z.string().max(300).optional().default('Cancelled by user'),
+});
+
 /**
  * Helper to fetch latest historical purchase rate for a supplier + material combination.
  */
@@ -712,11 +723,13 @@ export const exportSalesRegister = asyncHandler(async (req, res) => {
   const format = req.query.format === 'pdf' ? 'pdf' : 'csv';
   const filter = buildSalesFilter(req.query);
   const challans = await SalesChallan.find(filter)
+    .select('date challanNumber company project projectNameManual suppliers materials vehicleNumber totalQuantity finalAmount gstAmount grossMargin billingStatus paymentStatus')
     .populate('company', 'companyName')
     .populate('project', 'projectName')
     .populate('suppliers', 'supplierName')
     .populate('materials', 'materialName')
     .sort({ date: -1 })
+    .limit(10000)
     .lean();
 
   const columns = [
@@ -736,7 +749,7 @@ export const exportSalesRegister = asyncHandler(async (req, res) => {
   await logAudit({ req, action: 'export', entityType: 'SalesChallan', summary: `Exported Sales Register (${format.toUpperCase()})` });
 
   if (format === 'pdf') {
-    const config = await GstConfiguration.findOne({ singletonKey: 'default' }).lean();
+    const config = await GstConfiguration.findOne({ singletonKey: 'default' }).select('+logoBinary').lean();
     const totalSales = challans.reduce((s, c) => s + (c.finalAmount || 0), 0);
     const totalGst = challans.reduce((s, c) => s + (c.gstAmount || 0), 0);
     return sendTablePdf(res, {

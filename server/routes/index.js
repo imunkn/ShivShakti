@@ -3,7 +3,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { authLimiter } from '../middleware/rateLimiter.js';
 import { getDBStatus, connectDB } from '../config/db.js';
-import { validateEnv } from '../config/env.js';
+import { env, validateEnv } from '../config/env.js';
 import * as authCtrl from '../controllers/authController.js';
 import * as masterCtrl from '../controllers/masterController.js';
 import { getDashboardSummary } from '../controllers/dashboardController.js';
@@ -21,7 +21,7 @@ const router = express.Router();
 // ==================== HEALTH CHECK ====================
 router.get('/health', async (_req, res) => {
   let dbError = null;
-  if (process.env.MONGODB_URI) {
+  if (env.MONGODB_URI) {
     try {
       await connectDB();
     } catch (err) {
@@ -38,23 +38,24 @@ router.get('/health', async (_req, res) => {
     timestamp: new Date().toISOString(),
     db: {
       ...getDBStatus(),
-      ...(dbError ? { error: dbError } : {}),
+      ...(!env.isProd && dbError ? { error: dbError } : {}),
     },
-    envWarnings: validateEnv(),
+    ...(env.isProd ? {} : { envWarnings: validateEnv() }),
   });
 });
 
-// ==================== AUTH ====================
+// ==================== AUTH & PUBLIC BRANDING ====================
 router.get('/auth/setup-status', authCtrl.getSetupStatus);
-router.post('/auth/setup', authLimiter, authCtrl.setupAdmin);
+router.get('/settings/logo', settingsCtrl.getLogo);
+router.post('/auth/setup', authLimiter, validateBody(authCtrl.setupAdminSchema), authCtrl.setupAdmin);
 router.post('/auth/login', authLimiter, validateBody(authCtrl.loginSchema), authCtrl.login);
 router.post('/auth/forgot-password', authLimiter, validateBody(authCtrl.forgotPasswordSchema), authCtrl.forgotPassword);
 router.post('/auth/reset-password', authLimiter, validateBody(authCtrl.resetPasswordSchema), authCtrl.resetPassword);
 router.post('/auth/logout', authCtrl.logout);
 router.get('/auth/me', requireAuth, authCtrl.getMe);
-router.post('/auth/change-password', requireAuth, authCtrl.changePassword);
+router.post('/auth/change-password', requireAuth, validateBody(authCtrl.changePasswordSchema), authCtrl.changePassword);
 router.get('/auth/users', requireAuth, requireRole('admin'), authCtrl.listUsers);
-router.post('/auth/users', requireAuth, requireRole('admin'), authCtrl.createUser);
+router.post('/auth/users', requireAuth, requireRole('admin'), validateBody(authCtrl.registerSchema), authCtrl.createUser);
 
 // Everything below requires authentication
 router.use(requireAuth);
@@ -96,8 +97,8 @@ router.get('/sales/export', salesCtrl.exportSalesRegister);
 router.get('/sales', salesCtrl.listSalesChallans);
 router.get('/sales/:id', salesCtrl.getSalesChallan);
 router.post('/sales', validateBody(salesCtrl.createSalesChallanSchema), salesCtrl.createSalesChallan);
-router.put('/sales/:id', salesCtrl.updateSalesChallanMeta);
-router.post('/sales/:id/cancel', requireRole('admin', 'accountant'), salesCtrl.cancelSalesChallan);
+router.put('/sales/:id', validateBody(salesCtrl.updateSalesMetaSchema), salesCtrl.updateSalesChallanMeta);
+router.post('/sales/:id/cancel', requireRole('admin', 'accountant'), validateBody(salesCtrl.cancelReasonSchema), salesCtrl.cancelSalesChallan);
 
 // ==================== PURCHASES ====================
 router.get('/purchases/available-items', purchaseCtrl.getAvailablePurchaseItems);
@@ -105,8 +106,8 @@ router.get('/purchases/export', purchaseCtrl.exportPurchaseRegister);
 router.get('/purchases', purchaseCtrl.listPurchaseChallans);
 router.get('/purchases/:id', purchaseCtrl.getPurchaseChallan);
 router.post('/purchases', validateBody(purchaseCtrl.createPurchaseChallanSchema), purchaseCtrl.createPurchaseChallan);
-router.put('/purchases/:id', purchaseCtrl.updatePurchaseChallan);
-router.post('/purchases/:id/cancel', requireRole('admin', 'accountant'), purchaseCtrl.cancelPurchaseChallan);
+router.put('/purchases/:id', validateBody(purchaseCtrl.updatePurchaseMetaSchema), purchaseCtrl.updatePurchaseChallan);
+router.post('/purchases/:id/cancel', requireRole('admin', 'accountant'), validateBody(salesCtrl.cancelReasonSchema), purchaseCtrl.cancelPurchaseChallan);
 
 // ==================== MONTHLY INVOICES ====================
 router.get('/invoices/unbilled', invoiceCtrl.getUnbilledChallans);
@@ -115,14 +116,14 @@ router.get('/invoices/:id/pdf', invoiceCtrl.downloadInvoicePdf);
 router.get('/invoices/:id/csv', invoiceCtrl.downloadInvoiceCsv);
 router.get('/invoices/:id', invoiceCtrl.getInvoice);
 router.post('/invoices', validateBody(invoiceCtrl.createInvoiceSchema), invoiceCtrl.createInvoice);
-router.post('/invoices/:id/cancel', requireRole('admin', 'accountant'), invoiceCtrl.cancelInvoice);
+router.post('/invoices/:id/cancel', requireRole('admin', 'accountant'), validateBody(salesCtrl.cancelReasonSchema), invoiceCtrl.cancelInvoice);
 
 // ==================== PAYMENTS ====================
 router.get('/payments/pending-documents', paymentCtrl.getPendingDocuments);
 router.get('/payments/outstanding/:type', paymentCtrl.getOutstandingSummary);
 router.get('/payments', paymentCtrl.listPayments);
 router.post('/payments', validateBody(paymentCtrl.createPaymentSchema), paymentCtrl.createPayment);
-router.post('/payments/:id/cancel', requireRole('admin', 'accountant'), paymentCtrl.cancelPayment);
+router.post('/payments/:id/cancel', requireRole('admin', 'accountant'), validateBody(salesCtrl.cancelReasonSchema), paymentCtrl.cancelPayment);
 
 // ==================== LEDGERS & ANALYTICS ====================
 router.get('/ledgers/company/:companyId', laCtrl.companyLedgerHandler);
@@ -137,13 +138,20 @@ router.get('/reports/:type', reportCtrl.runReport);
 // ==================== EXPENSES ====================
 router.get('/expenses', expenseCtrl.listExpenses);
 router.post('/expenses', validateBody(expenseCtrl.createExpenseSchema), expenseCtrl.createExpense);
-router.post('/expenses/:id/cancel', requireRole('admin', 'accountant'), expenseCtrl.cancelExpense);
+router.post('/expenses/:id/cancel', requireRole('admin', 'accountant'), validateBody(salesCtrl.cancelReasonSchema), expenseCtrl.cancelExpense);
 
 // ==================== SETTINGS, AUDIT & BACKUP ====================
 router.get('/settings', settingsCtrl.getSettings);
-router.put('/settings', requireRole('admin', 'accountant'), settingsCtrl.updateSettings);
+router.put('/settings', requireRole('admin', 'accountant'), validateBody(settingsCtrl.updateSettingsSchema), settingsCtrl.updateSettings);
+router.post(
+  '/settings/logo',
+  requireRole('admin'),
+  express.raw({ type: ['multipart/form-data', 'image/*'], limit: '2.5mb' }),
+  settingsCtrl.uploadLogo
+);
+router.delete('/settings/logo', requireRole('admin'), settingsCtrl.removeLogo);
 router.get('/settings/backup', requireRole('admin'), settingsCtrl.exportBackup);
-router.post('/settings/restore', requireRole('admin'), settingsCtrl.restoreBackup);
+router.post('/settings/restore', requireRole('admin'), validateBody(settingsCtrl.restoreBackupSchema), settingsCtrl.restoreBackup);
 router.get('/audit-logs', requireRole('admin', 'accountant'), settingsCtrl.listAuditLogs);
 
 export default router;

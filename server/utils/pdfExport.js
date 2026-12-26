@@ -22,6 +22,14 @@ export function fmtDate(dt) {
   return `${dd}/${mm}/${yyyy}`;
 }
 
+function getPdfLogoBuffer(companyProfile) {
+  const mime = companyProfile?.logo?.mimeType || '';
+  if (!['image/png', 'image/jpeg', 'image/jpg'].includes(mime)) return null;
+  const bin = companyProfile?.logoBinary;
+  if (!bin) return null;
+  return Buffer.isBuffer(bin) ? bin : Buffer.from(bin.buffer || bin);
+}
+
 /**
  * Serverless-compatible PDF table report generator streamed directly to HTTP response.
  */
@@ -46,11 +54,23 @@ export function sendTablePdf(res, { filename, title, subtitle, companyProfile, c
   doc.rect(startX, 24, pageWidth, 46).fill(BRAND_PRIMARY);
   doc.rect(startX, 70, pageWidth, 3).fill(BRAND_ACCENT);
 
+  const logoBuf = getPdfLogoBuffer(companyProfile);
+  let textOffsetX = startX + 12;
+  if (logoBuf) {
+    try {
+      doc.roundedRect(startX + 10, 29, 36, 36, 3).fill('#FFFFFF');
+      doc.image(logoBuf, startX + 12, 31, { fit: [32, 32], align: 'center', valign: 'center' });
+      textOffsetX = startX + 54;
+    } catch {
+      textOffsetX = startX + 12;
+    }
+  }
+
   doc
     .fillColor('#FFFFFF')
     .font('Helvetica-Bold')
     .fontSize(15)
-    .text(companyProfile?.businessName || 'SHIVSHAKTI ENTERPRISE', startX + 12, 33, { width: pageWidth * 0.6 });
+    .text(companyProfile?.businessName || 'SHIVSHAKTI ENTERPRISE', textOffsetX, 33, { width: pageWidth * 0.56 });
 
   doc
     .font('Helvetica')
@@ -60,9 +80,9 @@ export function sendTablePdf(res, { filename, title, subtitle, companyProfile, c
       [companyProfile?.address, companyProfile?.city, companyProfile?.state, companyProfile?.gstin ? `GSTIN: ${companyProfile.gstin}` : '']
         .filter(Boolean)
         .join(' | ') || 'Construction Material Trading & Supply',
-      startX + 12,
+      textOffsetX,
       52,
-      { width: pageWidth * 0.7 }
+      { width: pageWidth * 0.64 }
     );
 
   doc
@@ -192,15 +212,27 @@ export function sendInvoicePdf(res, { invoice, companyProfile }) {
   doc.rect(startX, 28, pageWidth, 64).fill(BRAND_PRIMARY);
   doc.rect(startX, 92, pageWidth, 3).fill(BRAND_ACCENT);
 
-  doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(16).text(companyProfile?.businessName || 'SHIVSHAKTI ENTERPRISE', startX + 14, 38);
+  const invLogoBuf = getPdfLogoBuffer(companyProfile);
+  let invTextX = startX + 14;
+  if (invLogoBuf) {
+    try {
+      doc.roundedRect(startX + 12, 36, 48, 48, 4).fill('#FFFFFF');
+      doc.image(invLogoBuf, startX + 15, 39, { fit: [42, 42], align: 'center', valign: 'center' });
+      invTextX = startX + 70;
+    } catch {
+      invTextX = startX + 14;
+    }
+  }
+
+  doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(16).text(companyProfile?.businessName || 'SHIVSHAKTI ENTERPRISE', invTextX, 38);
   doc
     .font('Helvetica')
     .fontSize(8.2)
     .fillColor('#E2E8F0')
-    .text(companyProfile?.tagline || 'Construction Material Trading & Supply', startX + 14, 58)
+    .text(companyProfile?.tagline || 'Construction Material Trading & Supply', invTextX, 58)
     .text(
       [companyProfile?.address, companyProfile?.city, companyProfile?.state, companyProfile?.pincode].filter(Boolean).join(', ') || 'Gujarat, India',
-      startX + 14,
+      invTextX,
       70
     );
 

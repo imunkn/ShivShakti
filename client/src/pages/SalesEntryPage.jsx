@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Trash2, Link2, Save, Loader2, ArrowLeft, Info } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { api, getApiError } from '../services/api';
+import { api, cachedGet, getApiError } from '../services/api';
 import { todayISO, formatINR, MATERIAL_UNITS, GST_RATES } from '../utils/format';
 import { previewLineCalc } from '../utils/calcPreview';
 import { PageHeader } from '../components/UI';
@@ -60,10 +60,10 @@ export default function SalesEntryPage() {
 
   useEffect(() => {
     Promise.all([
-      api.get('/companies?all=true&active=true'),
-      api.get('/suppliers?all=true&active=true'),
-      api.get('/materials?all=true&active=true'),
-      api.get('/projects?all=true'),
+      cachedGet('/companies?all=true&active=true'),
+      cachedGet('/suppliers?all=true&active=true'),
+      cachedGet('/materials?all=true&active=true'),
+      cachedGet('/projects?all=true'),
     ])
       .then(([cRes, sRes, mRes, pRes]) => {
         setCompanies(cRes.data.data || []);
