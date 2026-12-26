@@ -49,7 +49,7 @@ export function clearAuthCookie(res) {
   res.clearCookie(env.CSRF_COOKIE_NAME, { ...baseOpts, httpOnly: false });
 }
 
-export const requireAuth = asyncHandler(async (req, _res, next) => {
+export const requireAuth = asyncHandler(async (req, res, next) => {
   let token = req.cookies?.[env.COOKIE_NAME];
   let authSource = token ? 'cookie' : null;
 
@@ -83,6 +83,19 @@ export const requireAuth = asyncHandler(async (req, _res, next) => {
     if (decoded.iat < changedSec - 1) {
       throw new ApiError(401, 'Password was recently changed. Please log in again.');
     }
+  }
+
+  // Backfill CSRF cookie for existing cookie sessions created before CSRF rollout
+  if (authSource === 'cookie' && !req.cookies?.[env.CSRF_COOKIE_NAME] && req.method === 'GET') {
+    const csrfToken = crypto.randomBytes(24).toString('hex');
+    res.cookie(env.CSRF_COOKIE_NAME, csrfToken, {
+      secure: env.isProd,
+      sameSite: env.COOKIE_SAMESITE || 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      path: '/',
+      httpOnly: false,
+      ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
+    });
   }
 
   req.user = user;
